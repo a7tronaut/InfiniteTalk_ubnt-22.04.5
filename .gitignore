@@ -1,0 +1,23 @@
+weights/
+# Python cache
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Jupyter checkpoints
+.ipynb_checkpoints/
+
+# Conda
+.venv/
+env/
+*.conda
+*.pack
+
+# CUDA
+*.run
+
+# Архивы
+*.tar.gz
+*.zip
+*.7z
