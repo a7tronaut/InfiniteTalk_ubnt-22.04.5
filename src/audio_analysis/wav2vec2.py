@@ -1,14 +1,32 @@
-from transformers import Wav2Vec2Config, Wav2Vec2Model
+from transformers import Wav2Vec2Config, Wav2Vec2Model as HF_Wav2Vec2Model
 from transformers.modeling_outputs import BaseModelOutput
 
 from src.audio_analysis.torch_utils import linear_interpolation
 
-# the implementation of Wav2Vec2Model is borrowed from
+
+# The implementation of Wav2Vec2Model is borrowed from
 # https://github.com/huggingface/transformers/blob/HEAD/src/transformers/models/wav2vec2/modeling_wav2vec2.py
-# initialize our encoder with the pre-trained wav2vec 2.0 weights.
-class Wav2Vec2Model(Wav2Vec2Model):
+# Initialize our encoder with the pre-trained wav2vec 2.0 weights.
+class Wav2Vec2Model(HF_Wav2Vec2Model):
     def __init__(self, config: Wav2Vec2Config):
         super().__init__(config)
+
+    def _ensure_eager_attn(self):
+        # Ensure attention backend supports output_attentions
+        try:
+            # Preferred API in recent Transformers
+            if hasattr(self, "set_attn_implementation"):
+                self.set_attn_implementation("eager")
+            elif hasattr(self, "set_attention_implementation"):
+                # Some older/internal variants
+                self.set_attention_implementation("eager")
+        except Exception:
+            pass
+        # Fallback via config (this is sufficient to avoid the error)
+        try:
+            self.config.attn_implementation = "eager"
+        except Exception:
+            pass
 
     def forward(
         self,
@@ -20,10 +38,14 @@ class Wav2Vec2Model(Wav2Vec2Model):
         output_hidden_states=None,
         return_dict=None,
     ):
+        # Switch attention backend before enabling output_attentions
+        self._ensure_eager_attn()
         self.config.output_attentions = True
 
         output_hidden_states = (
-            output_hidden_states if output_hidden_states is not None else self.config.output_hidden_states
+            output_hidden_states
+            if output_hidden_states is not None
+            else self.config.output_hidden_states
         )
         return_dict = return_dict if return_dict is not None else self.config.use_return_dict
 
@@ -56,13 +78,12 @@ class Wav2Vec2Model(Wav2Vec2Model):
             hidden_states = self.adapter(hidden_states)
 
         if not return_dict:
-            return (hidden_states, ) + encoder_outputs[1:]
+            return (hidden_states,) + encoder_outputs[1:]
         return BaseModelOutput(
             last_hidden_state=hidden_states,
             hidden_states=encoder_outputs.hidden_states,
             attentions=encoder_outputs.attentions,
         )
-
 
     def feature_extract(
         self,
@@ -84,10 +105,14 @@ class Wav2Vec2Model(Wav2Vec2Model):
         output_hidden_states=None,
         return_dict=None,
     ):
+        # Switch attention backend before enabling output_attentions
+        self._ensure_eager_attn()
         self.config.output_attentions = True
 
         output_hidden_states = (
-            output_hidden_states if output_hidden_states is not None else self.config.output_hidden_states
+            output_hidden_states
+            if output_hidden_states is not None
+            else self.config.output_hidden_states
         )
         return_dict = return_dict if return_dict is not None else self.config.use_return_dict
 
@@ -96,7 +121,6 @@ class Wav2Vec2Model(Wav2Vec2Model):
             attention_mask = self._get_feature_vector_attention_mask(
                 extract_features.shape[1], attention_mask, add_adapter=False
             )
-            
 
         hidden_states, extract_features = self.feature_projection(extract_features)
         hidden_states = self._mask_hidden_states(
@@ -117,7 +141,7 @@ class Wav2Vec2Model(Wav2Vec2Model):
             hidden_states = self.adapter(hidden_states)
 
         if not return_dict:
-            return (hidden_states, ) + encoder_outputs[1:]
+            return (hidden_states,) + encoder_outputs[1:]
         return BaseModelOutput(
             last_hidden_state=hidden_states,
             hidden_states=encoder_outputs.hidden_states,

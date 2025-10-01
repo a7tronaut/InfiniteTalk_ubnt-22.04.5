@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+*.log
+
+# IDE
+.vscode/
+.idea/
+.DS_Store
+
+# Data/weights/outputs
+weights/
+save*/
+outputs/
+export_*/
+*.mp4
+*.mov
+*.avi
+*.mkv
+*.wav
+*.pt
+*.pth
+*.bin
+*.safetensors
+
+# Env / archives
+env*/ 
+*.tar.gz
+*.tgz
+*.zip
+
+# WSL/OS
+Thumbs.db
